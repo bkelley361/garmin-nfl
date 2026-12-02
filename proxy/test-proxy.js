@@ -24,6 +24,17 @@ async function run() {
   const jsonSize = new TextEncoder().encode(JSON.stringify(dataTeam)).length;
   console.log(`Payload size: ~${jsonSize} bytes`);
 
+  // Test prioritize favorite team (?fav=XYZ)
+  console.log(`\nTesting favorite team prioritization (?fav=${testTeam})...`);
+  const reqFav = new Request(`https://nfl-proxy.example.com/?fav=${testTeam}`);
+  const resFav = await worker.fetch(reqFav, {}, {});
+  const dataFav = await resFav.json();
+  console.log(`Total games: ${dataFav.games?.length || 0}`);
+  if (dataFav.games?.length > 0) {
+    const first = dataFav.games[0];
+    console.log(`First game in slate: ${first.away} vs ${first.home} (Expected ${testTeam} to be in matchup: ${first.away === testTeam || first.home === testTeam})`);
+  }
+
   console.log("\nAll proxy checks passed successfully!");
 }
 

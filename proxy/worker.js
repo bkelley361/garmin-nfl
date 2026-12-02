@@ -14,7 +14,8 @@ export default {
     }
 
     const url = new URL(request.url);
-    const favTeam = url.searchParams.get("team")?.toUpperCase() || null;
+    const filterTeam = url.searchParams.get("team")?.toUpperCase() || null;
+    const favTeam = url.searchParams.get("fav")?.toUpperCase() || null;
 
     const espnUrl = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
 
@@ -165,10 +166,18 @@ export default {
         };
       });
 
-      // Optionally filter to a single favorite team if ?team=XYZ is passed
-      const filteredGames = favTeam
-        ? games.filter((g) => g.away === favTeam || g.home === favTeam)
-        : games;
+      // Optionally filter to a single team if ?team=XYZ is passed,
+      // or prioritize favorite team at index 0 if ?fav=XYZ is passed
+      let filteredGames = games;
+      if (filterTeam) {
+        filteredGames = games.filter((g) => g.away === filterTeam || g.home === filterTeam);
+      } else if (favTeam) {
+        const favIdx = games.findIndex((g) => g.away === favTeam || g.home === favTeam);
+        if (favIdx > 0) {
+          const favGame = games[favIdx];
+          filteredGames = [favGame, ...games.slice(0, favIdx), ...games.slice(favIdx + 1)];
+        }
+      }
 
       // -------------------------------------------------------------
       // SMART ADAPTIVE BATTERY SCHEDULING DIRECTIVE
