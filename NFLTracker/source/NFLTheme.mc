@@ -1,8 +1,238 @@
+import Toybox.Application;
+import Toybox.Application.Properties;
+import Toybox.Application.Storage;
 import Toybox.Graphics;
 import Toybox.Lang;
 
-(:glance)
+(:background, :glance)
 class NFLTheme {
+
+    public static const ALL_TEAMS = [
+        "ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE",
+        "DAL", "DEN", "DET", "GB",  "HOU", "IND", "JAX", "KC",
+        "LV",  "LAC", "LAR", "MIA", "MIN", "NE",  "NO",  "NYG",
+        "NYJ", "PHI", "PIT", "SF",  "SEA", "TB",  "TEN", "WAS"
+    ] as Array<String>;
+
+    // Team nickname / mascot
+    public static function getTeamName(team as String?) as String {
+        if (team == null) { return ""; }
+        if (team.equals("ARI")) { return "Cardinals"; }
+        if (team.equals("ATL")) { return "Falcons"; }
+        if (team.equals("BAL")) { return "Ravens"; }
+        if (team.equals("BUF")) { return "Bills"; }
+        if (team.equals("CAR")) { return "Panthers"; }
+        if (team.equals("CHI")) { return "Bears"; }
+        if (team.equals("CIN")) { return "Bengals"; }
+        if (team.equals("CLE")) { return "Browns"; }
+        if (team.equals("DAL")) { return "Cowboys"; }
+        if (team.equals("DEN")) { return "Broncos"; }
+        if (team.equals("DET")) { return "Lions"; }
+        if (team.equals("GB"))  { return "Packers"; }
+        if (team.equals("HOU")) { return "Texans"; }
+        if (team.equals("IND")) { return "Colts"; }
+        if (team.equals("JAX")) { return "Jaguars"; }
+        if (team.equals("KC"))  { return "Chiefs"; }
+        if (team.equals("LV"))  { return "Raiders"; }
+        if (team.equals("LAC")) { return "Chargers"; }
+        if (team.equals("LAR")) { return "Rams"; }
+        if (team.equals("MIA")) { return "Dolphins"; }
+        if (team.equals("MIN")) { return "Vikings"; }
+        if (team.equals("NE"))  { return "Patriots"; }
+        if (team.equals("NO"))  { return "Saints"; }
+        if (team.equals("NYG")) { return "Giants"; }
+        if (team.equals("NYJ")) { return "Jets"; }
+        if (team.equals("PHI")) { return "Eagles"; }
+        if (team.equals("PIT")) { return "Steelers"; }
+        if (team.equals("SF"))  { return "49ers"; }
+        if (team.equals("SEA")) { return "Seahawks"; }
+        if (team.equals("TB"))  { return "Buccaneers"; }
+        if (team.equals("TEN")) { return "Titans"; }
+        if (team.equals("WAS")) { return "Commanders"; }
+        return team;
+    }
+
+    // Convert team abbreviation to 1-based index (0 = NONE)
+    public static function getTeamIndex(team as String?) as Number {
+        if (team == null || team.equals("NONE") || team.length() == 0) {
+            return 0;
+        }
+        for (var i = 0; i < ALL_TEAMS.size(); i++) {
+            if (ALL_TEAMS[i].equals(team)) {
+                return i + 1;
+            }
+        }
+        return 0;
+    }
+
+    // Convert 1-based index to team code (0 = NONE)
+    public static function getTeamByIndex(index as Number?) as String {
+        if (index == null || index <= 0 || index > ALL_TEAMS.size()) {
+            return "NONE";
+        }
+        return ALL_TEAMS[index - 1];
+    }
+
+    // Retrieve active favorite team code (e.g., "KC", or "NONE")
+    public static function getFavoriteTeam() as String {
+        // First check Application.Storage
+        var stored = Storage.getValue("favoriteTeam");
+        if (stored != null) {
+            if (stored instanceof String) {
+                var s = stored as String;
+                if (s.length() > 0 && !s.equals("NONE")) {
+                    return s;
+                }
+            } else if (stored instanceof Number) {
+                var num = stored as Number;
+                if (num > 0) {
+                    return getTeamByIndex(num);
+                }
+            }
+        }
+
+        // Fallback to Application.Properties (from Garmin Connect Mobile settings)
+        if (Application has :Properties && Properties has :getValue) {
+            try {
+                var propVal = Properties.getValue("favoriteTeam");
+                if (propVal instanceof Number) {
+                    var n = propVal as Number;
+                    if (n > 0) {
+                        var code = getTeamByIndex(n);
+                        Storage.setValue("favoriteTeam", code);
+                        return code;
+                    }
+                } else if (propVal instanceof String) {
+                    var str = propVal as String;
+                    if (str.length() > 0 && !str.equals("NONE")) {
+                        Storage.setValue("favoriteTeam", str);
+                        return str;
+                    }
+                }
+            } catch (e) {
+            }
+        }
+
+        return "NONE";
+    }
+
+    // Persist new favorite team selection across Storage & Properties
+    public static function setFavoriteTeam(teamCode as String) as Void {
+        Storage.setValue("favoriteTeam", teamCode);
+        if (Application has :Properties && Properties has :setValue) {
+            try {
+                Properties.setValue("favoriteTeam", getTeamIndex(teamCode));
+            } catch (e) {
+            }
+        }
+    }
+
+    // Notification alert mode: 0=FAV_ONLY, 1=SMART_DIGEST, 2=SCORES_ONLY, 3=ALL_EVENTS
+    public static function getAlertMode() as Number {
+        var mode = Storage.getValue("alertMode");
+        if (mode instanceof Number) {
+            return mode as Number;
+        }
+        if (Application has :Properties && Properties has :getValue) {
+            try {
+                var p = Properties.getValue("alertMode");
+                if (p instanceof Number) {
+                    return p as Number;
+                }
+            } catch (e) {
+            }
+        }
+        return 1; // Default to Smart Summary
+    }
+
+    public static function setAlertMode(mode as Number) as Void {
+        Storage.setValue("alertMode", mode);
+        if (Application has :Properties && Properties has :setValue) {
+            try {
+                Properties.setValue("alertMode", mode);
+            } catch (e) {
+            }
+        }
+    }
+
+    public static function getAlertModeName(mode as Number) as String {
+        if (mode == 0) { return "Fav Team Only"; }
+        if (mode == 1) { return "Smart Summary"; }
+        if (mode == 2) { return "Scores Only"; }
+        if (mode == 3) { return "All Events"; }
+        return "Smart Summary";
+    }
+
+    // Checks if a given game dictionary involves the favorite team
+    public static function isFavoriteGame(g as Dictionary?, favTeam as String?) as Boolean {
+        if (g == null || favTeam == null || favTeam.equals("NONE") || favTeam.length() == 0) {
+            return false;
+        }
+        var away = g["away"];
+        var home = g["home"];
+        return (away != null && away.equals(favTeam)) || (home != null && home.equals(favTeam));
+    }
+
+    // Sorts the NFL game slate so the favorite team is ALWAYS prioritized at index 0.
+    // If no favorite team is set, sorts live games first, then scheduled, then completed.
+    public static function sortGamesWithFavorite(games as Array<Dictionary>?, favTeam as String?) as Array<Dictionary> {
+        if (games == null || games.size() <= 1) {
+            return (games != null) ? games : [] as Array<Dictionary>;
+        }
+
+        if (favTeam == null) {
+            favTeam = getFavoriteTeam();
+        }
+
+        var favGame = null as Dictionary?;
+        var liveGames = [] as Array<Dictionary>;
+        var preGames = [] as Array<Dictionary>;
+        var postGames = [] as Array<Dictionary>;
+
+        for (var i = 0; i < games.size(); i++) {
+            var g = games[i];
+            if (g == null || !(g instanceof Dictionary)) {
+                continue;
+            }
+
+            if (favGame == null && isFavoriteGame(g, favTeam)) {
+                favGame = g;
+            } else {
+                var state = g["state"];
+                if (state != null && state.equals("in")) {
+                    liveGames.add(g);
+                } else if (state != null && state.equals("pre")) {
+                    preGames.add(g);
+                } else {
+                    postGames.add(g);
+                }
+            }
+        }
+
+        var result = [] as Array<Dictionary>;
+
+        // 1. Favorite team game takes PRIORITY #1 if set
+        if (favGame != null) {
+            result.add(favGame);
+        }
+
+        // 2. Next: any live games currently in progress
+        for (var l = 0; l < liveGames.size(); l++) {
+            result.add(liveGames[l]);
+        }
+
+        // 3. Next: scheduled upcoming games
+        for (var p = 0; p < preGames.size(); p++) {
+            result.add(preGames[p]);
+        }
+
+        // 4. Finally: completed games
+        for (var f = 0; f < postGames.size(); f++) {
+            result.add(postGames[f]);
+        }
+
+        return result;
+    }
 
     // Primary team brand color
     public static function getTeamColor(team as String?) as Number {

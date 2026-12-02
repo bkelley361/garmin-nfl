@@ -235,6 +235,40 @@ This creates **`bin/NFLTracker.iq`** (packages all 54 devices configured in `man
 
 ## Key Features
 
+### ⭐ Favorite Team Priority (Glance & Main View)
+* **Set Favorite Team Anywhere:**
+  * **On-Watch:** Long-press the screen or press the Menu button to open the on-device Settings menu. Choose your team from all 32 NFL franchises with quick shortcuts for either team in the currently viewed game!
+  * **Garmin Connect Mobile / Express:** Select your favorite team from the native settings dropdown in the Garmin Connect app on iOS or Android.
+* **Smart Prioritization:**
+  * **No Live Games Currently:** The favorite team's upcoming or recent game is placed at index 0 and shown first.
+  * **Games Going On / Games at the Same Time:** The favorite team's game takes top priority at index 0 over all other concurrent games.
+  * **Swipeable League Carousel:** The full NFL slate remains accessible via swipe or up/down navigation, with a dedicated gold carousel dot highlighting your favorite team's position.
+  * **Glance View & Main Screen Polish:** Displays a gold `FAV` badge on team indicators, scoreboard borders, and the watch glance widget.
+
+### 🔔 Smart De-Cluttered Notifications (No Multi-Game Overload)
+* **De-Cluttered Scoreboard Digest:** When multiple games kick off or score in the same 5-minute background window, the watch replaces chaotic walls of text and dashed separators with a clean, single-screen scoreboard digest:
+  ```text
+  NFL Scores (4 games):
+  - KC 24-20 BUF (TD)
+  - DET 17-10 GB (FG)
+  - BAL 14-7 CIN (TD)
+  +1 more in app
+  ```
+* **Favorite Team Spotlight:** If your favorite team scores or has a turnover, they are always front-and-center at the top of the wake dialog with `*` and full play details:
+  ```text
+  * PHI TD! PHI 21-14 DAL
+  Hurts 2 yd run
+  Other scores:
+  - KC 24-20 BUF (TD)
+  - DET 17-10 GB (FG)
+  ```
+* **Configurable Alert Modes (On-Watch or Phone Settings):**
+  * `Smart Summary (Default)`: Compact digest prioritizing favorite team; suppresses non-favorite turnover chatter when scoring plays occur.
+  * `Favorite Team Only`: Completely eliminates alerts from all other games—only buzzes your wrist when YOUR team scores or turns over!
+  * `Scores Only`: Only notifies on Touchdowns and Field Goals (filters out turnovers).
+  * `All Events`: Alerts on all scoring plays and turnovers.
+* **Clean ASCII Safety:** Uses 100% universal ASCII formatting to prevent missing glyph boxes or font crashes across all Garmin watch models.
+
 ### 🏈 Live Alerts: Who Scored & Turnovers
 * **Who Scored:** Touchdowns and field goals include player names and play descriptions (e.g., `Stefon Diggs 32 Yd pass from Jayden Daniels`, `Matt Gay 43 Yd Field Goal`).
 * **Turnovers:** Interceptions and fumble recoveries buzz your wrist with who was picked off and who recovered it (e.g., `C.Beck INT by W.Bailey`, `Fumble rec by SF-M`).

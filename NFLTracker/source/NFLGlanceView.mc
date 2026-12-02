@@ -39,32 +39,55 @@ class NFLGlanceView extends WatchUi.GlanceView {
                 return;
             }
 
-            // Find most relevant game (prioritizes LIVE games, then upcoming games)
+            var favTeam = NFLTheme.getFavoriteTeam();
+            var hasFav = (favTeam != null && favTeam.length() > 0 && !favTeam.equals("NONE"));
+
+            // Find most relevant game:
+            // 1. If favorite team is set: FAVORITE TEAM TAKES PRIORITY (whether live, pre-game, or completed)
+            // 2. Otherwise: prioritizes LIVE games, then upcoming games
             var g = games[0];
-            var foundLive = false;
-            for (var i = 0; i < games.size(); i++) {
-                var item = games[i];
-                if (item != null && item instanceof Dictionary) {
-                    var st = item["state"];
-                    if (st != null && st.equals("in")) {
-                        g = item;
-                        foundLive = true;
-                        break;
-                    }
-                }
-            }
-            if (!foundLive) {
-                for (var j = 0; j < games.size(); j++) {
-                    var itemPre = games[j];
-                    if (itemPre != null && itemPre instanceof Dictionary) {
-                        var stPre = itemPre["state"];
-                        if (stPre != null && stPre.equals("pre")) {
-                            g = itemPre;
+            var isFavDisplay = false;
+
+            if (hasFav) {
+                for (var f = 0; f < games.size(); f++) {
+                    var itemF = games[f];
+                    if (itemF != null && itemF instanceof Dictionary) {
+                        if (NFLTheme.isFavoriteGame(itemF, favTeam)) {
+                            g = itemF;
+                            isFavDisplay = true;
                             break;
                         }
                     }
                 }
             }
+
+            if (!isFavDisplay) {
+                var foundLive = false;
+                for (var i = 0; i < games.size(); i++) {
+                    var item = games[i];
+                    if (item != null && item instanceof Dictionary) {
+                        var st = item["state"];
+                        if (st != null && st.equals("in")) {
+                            g = item;
+                            foundLive = true;
+                            break;
+                        }
+                    }
+                }
+                if (!foundLive) {
+                    for (var j = 0; j < games.size(); j++) {
+                        var itemPre = games[j];
+                        if (itemPre != null && itemPre instanceof Dictionary) {
+                            var stPre = itemPre["state"];
+                            if (stPre != null && stPre.equals("pre")) {
+                                g = itemPre;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
             if (!(g instanceof Dictionary)) {
                 dc.setColor(0x94A3B8, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(0, h * 0.50, Graphics.FONT_GLANCE, "NFL Scores", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -155,7 +178,7 @@ class NFLGlanceView extends WatchUi.GlanceView {
             dc.setColor(homeScoreColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(curX, yTop, Graphics.FONT_GLANCE, homeScoreStr, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
-            // --- ROW 2: STATUS BADGE ---
+            // --- ROW 2: STATUS BADGE & FAVORITE INDICATOR ---
             var yBottom = h * 0.74;
             if (state.equals("in")) {
                 // Live pulsing green dot
@@ -175,6 +198,12 @@ class NFLGlanceView extends WatchUi.GlanceView {
                 // Upcoming game kickoff
                 dc.setColor(0x38BDF8, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(2, yBottom, Graphics.FONT_XTINY, status, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+
+            // If this is the user's favorite team game, display gold "FAV" tag on the right edge
+            if (isFavDisplay) {
+                dc.setColor(0xF59E0B, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(w - 2, yBottom, Graphics.FONT_XTINY, "FAV", Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
             }
         } catch (ex) {
             // Failsafe error recovery: never display IQ! icon

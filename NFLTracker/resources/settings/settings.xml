@@ -1,0 +1,47 @@
+<settings>
+    <setting propertyKey="@Properties.favoriteTeam" title="@Strings.FavoriteTeamTitle" prompt="@Strings.FavoriteTeamPrompt">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.TeamNone</listEntry>
+            <listEntry value="1">@Strings.TeamARI</listEntry>
+            <listEntry value="2">@Strings.TeamATL</listEntry>
+            <listEntry value="3">@Strings.TeamBAL</listEntry>
+            <listEntry value="4">@Strings.TeamBUF</listEntry>
+            <listEntry value="5">@Strings.TeamCAR</listEntry>
+            <listEntry value="6">@Strings.TeamCHI</listEntry>
+            <listEntry value="7">@Strings.TeamCIN</listEntry>
+            <listEntry value="8">@Strings.TeamCLE</listEntry>
+            <listEntry value="9">@Strings.TeamDAL</listEntry>
+            <listEntry value="10">@Strings.TeamDEN</listEntry>
+            <listEntry value="11">@Strings.TeamDET</listEntry>
+            <listEntry value="12">@Strings.TeamGB</listEntry>
+            <listEntry value="13">@Strings.TeamHOU</listEntry>
+            <listEntry value="14">@Strings.TeamIND</listEntry>
+            <listEntry value="15">@Strings.TeamJAX</listEntry>
+            <listEntry value="16">@Strings.TeamKC</listEntry>
+            <listEntry value="17">@Strings.TeamLV</listEntry>
+            <listEntry value="18">@Strings.TeamLAC</listEntry>
+            <listEntry value="19">@Strings.TeamLAR</listEntry>
+            <listEntry value="20">@Strings.TeamMIA</listEntry>
+            <listEntry value="21">@Strings.TeamMIN</listEntry>
+            <listEntry value="22">@Strings.TeamNE</listEntry>
+            <listEntry value="23">@Strings.TeamNO</listEntry>
+            <listEntry value="24">@Strings.TeamNYG</listEntry>
+            <listEntry value="25">@Strings.TeamNYJ</listEntry>
+            <listEntry value="26">@Strings.TeamPHI</listEntry>
+            <listEntry value="27">@Strings.TeamPIT</listEntry>
+            <listEntry value="28">@Strings.TeamSF</listEntry>
+            <listEntry value="29">@Strings.TeamSEA</listEntry>
+            <listEntry value="30">@Strings.TeamTB</listEntry>
+            <listEntry value="31">@Strings.TeamTEN</listEntry>
+            <listEntry value="32">@Strings.TeamWAS</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.alertMode" title="@Strings.AlertModeTitle" prompt="@Strings.AlertModePrompt">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.AlertFavOnly</listEntry>
+            <listEntry value="1">@Strings.AlertSmartDigest</listEntry>
+            <listEntry value="2">@Strings.AlertScoresOnly</listEntry>
+            <listEntry value="3">@Strings.AlertAllEvents</listEntry>
+        </settingConfig>
+    </setting>
+</settings>

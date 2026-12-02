@@ -24,7 +24,8 @@ class NFLMainView extends WatchUi.View {
         }
         var cached = Storage.getValue("games") as Array<Dictionary>?;
         if (cached != null && cached.size() > 0) {
-            _games = cached;
+            var fav = NFLTheme.getFavoriteTeam();
+            _games = NFLTheme.sortGamesWithFavorite(cached, fav);
         }
     }
 
@@ -32,6 +33,26 @@ class NFLMainView extends WatchUi.View {
         if (NFLPayManager.isUnlocked()) {
             fetchLiveScores();
         }
+    }
+
+    function setFavoriteTeam(teamCode as String) as Void {
+        NFLTheme.setFavoriteTeam(teamCode);
+        if (_games.size() > 0) {
+            _games = NFLTheme.sortGamesWithFavorite(_games, teamCode);
+            _index = 0;
+            Storage.setValue("games", _games);
+        }
+        if (Attention has :vibrate) {
+            Attention.vibrate([new Attention.VibeProfile(50, 100)]);
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function getCurrentGame() as Dictionary? {
+        if (_games.size() > _index) {
+            return _games[_index];
+        }
+        return null;
     }
 
     function fetchLiveScores() as Void {
@@ -43,7 +64,12 @@ class NFLMainView extends WatchUi.View {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
         };
-        Communications.makeWebRequest(NFLTrackerApp.PROXY_URL, null, options, method(:onReceiveLive));
+        var url = NFLTrackerApp.PROXY_URL;
+        var fav = NFLTheme.getFavoriteTeam();
+        if (fav != null && fav.length() > 0 && !fav.equals("NONE")) {
+            url += "?fav=" + fav;
+        }
+        Communications.makeWebRequest(url, null, options, method(:onReceiveLive));
     }
 
     function onReceiveLive(responseCode as Number, data as Dictionary or String or Null) as Void {
@@ -51,10 +77,9 @@ class NFLMainView extends WatchUi.View {
         if (responseCode == 200 && data != null && data instanceof Dictionary) {
             var fetched = data["games"] as Array<Dictionary>?;
             if (fetched != null && fetched.size() > 0) {
-                _games = fetched;
-                if (_index >= _games.size()) {
-                    _index = 0;
-                }
+                var fav = NFLTheme.getFavoriteTeam();
+                _games = NFLTheme.sortGamesWithFavorite(fetched, fav);
+                _index = 0;
                 Storage.setValue("games", _games);
                 if (Attention has :vibrate) {
                     Attention.vibrate([new Attention.VibeProfile(50, 100)]);
@@ -128,11 +153,22 @@ class NFLMainView extends WatchUi.View {
         var status = (g["status"] != null) ? (g["status"] as String) : "";
         var state = (g["state"] != null) ? (g["state"] as String) : "";
 
+        var favTeam = NFLTheme.getFavoriteTeam();
+        var hasFav = (favTeam != null && favTeam.length() > 0 && !favTeam.equals("NONE"));
+        var isCurrentFavGame = (hasFav && NFLTheme.isFavoriteGame(g, favTeam));
+        var isAwayFav = (hasFav && away.equals(favTeam));
+        var isHomeFav = (hasFav && home.equals(favTeam));
+
         // -------------------------------------------------------------
-        // 1. TOP HEADER: Carousel Counter (e.g., "3 of 14")
+        // 1. TOP HEADER: Carousel Counter (e.g., "3 of 14" or "★ FAV  1 of 14")
         // -------------------------------------------------------------
         var counterText = (_index + 1).toString() + " of " + _games.size().toString();
-        dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
+        if (isCurrentFavGame) {
+            counterText = "FAV  " + counterText;
+            dc.setColor(0xF59E0B, Graphics.COLOR_TRANSPARENT);
+        } else {
+            dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
+        }
         dc.drawText(cx, h * 0.08, Graphics.FONT_XTINY, counterText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         // -------------------------------------------------------------
@@ -194,8 +230,8 @@ class NFLMainView extends WatchUi.View {
         dc.setColor(0x131722, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(cardX, cardY, cardW, cardH, radius);
 
-        // Card subtle border
-        dc.setColor(0x262D3D, Graphics.COLOR_TRANSPARENT);
+        // Card subtle border (gold glow if favorite team game)
+        dc.setColor(isCurrentFavGame ? 0x78350F : 0x262D3D, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(2);
         dc.drawRoundedRectangle(cardX, cardY, cardW, cardH, radius);
 
@@ -220,13 +256,22 @@ class NFLMainView extends WatchUi.View {
 
         // --- ROW A: AWAY TEAM ---
         var rowAY = cardY + (cardH * 0.25);
-        // Team color vertical bar
-        dc.setColor(NFLTheme.getTeamColor(away), Graphics.COLOR_TRANSPARENT);
+        // Team color vertical bar (gold highlight if favorite team)
+        dc.setColor(isAwayFav ? 0xF59E0B : NFLTheme.getTeamColor(away), Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(cardX + 14, rowAY - 16, 5, 32, 2);
 
         // Team code
         dc.setColor(NFLTheme.getTeamAccent(away), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cardX + 28, rowAY, Graphics.FONT_LARGE, away, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // If away is favorite, draw crisp gold FAV badge
+        if (isAwayFav) {
+            var awayCodeW = dc.getTextWidthInPixels(away, Graphics.FONT_LARGE);
+            dc.setColor(0x78350F, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(cardX + 34 + awayCodeW, rowAY - 8, 30, 16, 4);
+            dc.setColor(0xFBBF24, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cardX + 49 + awayCodeW, rowAY, Graphics.FONT_XTINY, "FAV", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
 
         // Score
         var awayScoreStr = (state.equals("pre")) ? "-" : awayScore.toString();
@@ -236,12 +281,21 @@ class NFLMainView extends WatchUi.View {
         // --- ROW B: HOME TEAM ---
         var rowBY = cardY + (cardH * 0.75);
         // Team color vertical bar
-        dc.setColor(NFLTheme.getTeamColor(home), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(isHomeFav ? 0xF59E0B : NFLTheme.getTeamColor(home), Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(cardX + 14, rowBY - 16, 5, 32, 2);
 
         // Team code
         dc.setColor(NFLTheme.getTeamAccent(home), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cardX + 28, rowBY, Graphics.FONT_LARGE, home, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // If home is favorite, draw crisp gold FAV badge
+        if (isHomeFav) {
+            var homeCodeW = dc.getTextWidthInPixels(home, Graphics.FONT_LARGE);
+            dc.setColor(0x78350F, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(cardX + 34 + homeCodeW, rowBY - 8, 30, 16, 4);
+            dc.setColor(0xFBBF24, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cardX + 49 + homeCodeW, rowBY, Graphics.FONT_XTINY, "FAV", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
 
         // Score
         var homeScoreStr = (state.equals("pre")) ? "-" : homeScore.toString();
@@ -360,11 +414,10 @@ class NFLMainView extends WatchUi.View {
                 dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(cx, midMsgY, Graphics.FONT_XTINY, "Game in progress", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             }
-            // For FINAL / post games: do not show "No scoring plays yet" (keep area clean)
         }
 
         // -------------------------------------------------------------
-        // 5. FOOTER: Carousel Dots & Update Status
+        // 5. FOOTER: Carousel Dots (Gold dot for Favorite Team game!)
         // -------------------------------------------------------------
         var footerY = (h * 0.88).toNumber();
         if (_isUpdating) {
@@ -377,18 +430,24 @@ class NFLMainView extends WatchUi.View {
                 var totalDotsW = (total - 1) * dotSpacing;
                 var startX = cx - (totalDotsW / 2);
                 for (var d = 0; d < total; d++) {
+                    var dotX = startX + (d * dotSpacing);
+                    var isFavDot = (hasFav && NFLTheme.isFavoriteGame(_games[d], favTeam));
                     if (d == _index) {
-                        dc.setColor(0x38BDF8, Graphics.COLOR_TRANSPARENT);
-                        dc.fillCircle(startX + (d * dotSpacing), footerY, 3);
+                        dc.setColor(isFavDot ? 0xF59E0B : 0x38BDF8, Graphics.COLOR_TRANSPARENT);
+                        dc.fillCircle(dotX, footerY, 3);
                     } else {
-                        dc.setColor(0x334155, Graphics.COLOR_TRANSPARENT);
-                        dc.fillCircle(startX + (d * dotSpacing), footerY, 2);
+                        dc.setColor(isFavDot ? 0xB45309 : 0x334155, Graphics.COLOR_TRANSPARENT);
+                        dc.fillCircle(dotX, footerY, isFavDot ? 3 : 2);
                     }
                 }
             } else {
                 dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(cx, footerY, Graphics.FONT_XTINY, "Swipe to browse", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             }
+
+            // Subtle bottom hint for interactive menu
+            dc.setColor(0x475569, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, (h * 0.94).toNumber(), Graphics.FONT_XTINY, "Hold screen for options", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
 
@@ -405,6 +464,107 @@ class NFLMainView extends WatchUi.View {
     }
 }
 
+// -------------------------------------------------------------
+// ON-DEVICE SETTINGS & TEAM SELECTION MENU DELEGATES
+// -------------------------------------------------------------
+class NFLSettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
+    private var _view as NFLMainView;
+
+    function initialize(view as NFLMainView) {
+        Menu2InputDelegate.initialize();
+        _view = view;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var id = item.getId().toString();
+        if (id.equals("set_away")) {
+            var g = _view.getCurrentGame();
+            if (g != null && g["away"] != null) {
+                _view.setFavoriteTeam(g["away"].toString());
+            }
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id.equals("set_home")) {
+            var g = _view.getCurrentGame();
+            if (g != null && g["home"] != null) {
+                _view.setFavoriteTeam(g["home"].toString());
+            }
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id.equals("clear_fav")) {
+            _view.setFavoriteTeam("NONE");
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id.equals("browse_teams")) {
+            var teamMenu = new WatchUi.Menu2({:title => "Select Team"});
+            teamMenu.addItem(new WatchUi.MenuItem("None (Clear)", "No favorite team", "NONE", null));
+            for (var i = 0; i < NFLTheme.ALL_TEAMS.size(); i++) {
+                var code = NFLTheme.ALL_TEAMS[i];
+                var name = NFLTheme.getTeamName(code);
+                teamMenu.addItem(new WatchUi.MenuItem(code + " - " + name, "", code, null));
+            }
+            WatchUi.pushView(teamMenu, new NFLTeamSelectDelegate(_view), WatchUi.SLIDE_LEFT);
+        } else if (id.equals("alert_mode")) {
+            var alertMenu = new WatchUi.Menu2({:title => "Notifications"});
+            alertMenu.addItem(new WatchUi.MenuItem("Smart Summary", "Digest + fav priority", "1", null));
+            alertMenu.addItem(new WatchUi.MenuItem("Fav Team Only", "Zero clutter from others", "0", null));
+            alertMenu.addItem(new WatchUi.MenuItem("Scores Only", "TDs & FGs, no turnovers", "2", null));
+            alertMenu.addItem(new WatchUi.MenuItem("All Events", "All scores & turnovers", "3", null));
+            WatchUi.pushView(alertMenu, new NFLAlertModeDelegate(), WatchUi.SLIDE_LEFT);
+        } else if (id.equals("refresh")) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            _view.fetchLiveScores();
+        }
+    }
+
+    function onBack() as Void {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+    }
+}
+
+class NFLTeamSelectDelegate extends WatchUi.Menu2InputDelegate {
+    private var _view as NFLMainView;
+
+    function initialize(view as NFLMainView) {
+        Menu2InputDelegate.initialize();
+        _view = view;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var teamCode = item.getId().toString();
+        _view.setFavoriteTeam(teamCode);
+        WatchUi.popView(WatchUi.SLIDE_RIGHT); // pop team menu
+        WatchUi.popView(WatchUi.SLIDE_DOWN);  // pop settings menu
+    }
+
+    function onBack() as Void {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+}
+
+class NFLAlertModeDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() {
+        Menu2InputDelegate.initialize();
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var modeStr = item.getId().toString();
+        var mode = modeStr.toNumber();
+        if (mode != null) {
+            NFLTheme.setAlertMode(mode);
+        }
+        if (Attention has :vibrate) {
+            Attention.vibrate([new Attention.VibeProfile(50, 100)]);
+        }
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+    }
+
+    function onBack() as Void {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+}
+
+// -------------------------------------------------------------
+// MAIN INPUT DELEGATE
+// -------------------------------------------------------------
 class NFLMainDelegate extends WatchUi.BehaviorDelegate {
 
     private var _view as NFLMainView?;
@@ -449,7 +609,7 @@ class NFLMainDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() as Boolean {
-        // Pressing Start/Select or tapping screen
+        // Pressing Start/Select or tapping screen refreshes scores
         if (!NFLPayManager.isUnlocked()) {
             return true;
         }
@@ -459,5 +619,53 @@ class NFLMainDelegate extends WatchUi.BehaviorDelegate {
             view.fetchLiveScores();
         }
         return true;
+    }
+
+    function onMenu() as Boolean {
+        openSettings();
+        return true;
+    }
+
+    function onHold(clickEvent as WatchUi.ClickEvent) as Boolean {
+        openSettings();
+        return true;
+    }
+
+    private function openSettings() as Void {
+        var view = getView();
+        if (view == null) {
+            return;
+        }
+
+        var fav = NFLTheme.getFavoriteTeam();
+        var hasFav = (fav != null && fav.length() > 0 && !fav.equals("NONE"));
+        var favTitle = hasFav ? fav + " (" + NFLTheme.getTeamName(fav) + ")" : "None";
+
+        var menu = new WatchUi.Menu2({:title => "NFL Settings"});
+
+        // Quick 1-tap shortcuts for the teams currently shown on screen
+        var curGame = view.getCurrentGame();
+        if (curGame != null) {
+            var away = (curGame["away"] != null) ? curGame["away"].toString() : "";
+            var home = (curGame["home"] != null) ? curGame["home"].toString() : "";
+            if (away.length() > 0 && !away.equals(fav)) {
+                menu.addItem(new WatchUi.MenuItem("Set " + away + " as Favorite", NFLTheme.getTeamName(away), "set_away", null));
+            }
+            if (home.length() > 0 && !home.equals(fav)) {
+                menu.addItem(new WatchUi.MenuItem("Set " + home + " as Favorite", NFLTheme.getTeamName(home), "set_home", null));
+            }
+        }
+
+        menu.addItem(new WatchUi.MenuItem("Browse All Teams", "Current: " + favTitle, "browse_teams", null));
+
+        if (hasFav) {
+            menu.addItem(new WatchUi.MenuItem("Clear Favorite", "Reset to all games", "clear_fav", null));
+        }
+
+        var mode = NFLTheme.getAlertMode();
+        menu.addItem(new WatchUi.MenuItem("Alerts: " + NFLTheme.getAlertModeName(mode), "Change notification filter", "alert_mode", null));
+        menu.addItem(new WatchUi.MenuItem("Refresh Scores", "Fetch live data", "refresh", null));
+
+        WatchUi.pushView(menu, new NFLSettingsMenuDelegate(view), WatchUi.SLIDE_UP);
     }
 }
